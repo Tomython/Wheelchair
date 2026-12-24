@@ -1,0 +1,23 @@
+{
+    "asset": "b543e7e2f4a459949b23e0f7e4dd278c",
+    "fileName": "01a126d9-af2c-748e-9008-793218373b13.fbx",
+    "prompt": "",
+    "negativePrompt": "",
+    "model": "model3d-tripo-p1-multiview",
+    "modelName": "Tripo P1 (Multi-View)",
+    "customSeed": -1,
+    "w3CTraceId": "",
+    "feedback": 0,
+    "refinementMode": "Generation",
+    "promptImageReferenceGuid": "",
+    "modelReferenceGuid": "",
+    "multiviewFrontGuid": "5724a7541e7c0104899db59c187cac93",
+    "multiviewBackGuid": "5724a7541e7c0104899db59c187cac93",
+    "multiviewLeftGuid": "",
+    "multiviewRightGuid": "",
+    "multiviewTopGuid": "598ddc1f175331145aac1b7d57db53bc",
+    "multiviewBottomGuid": "",
+    "multiviewLeftFrontGuid": "",
+    "multiviewRightFrontGuid": "",
+    "faceLimit": -1
+}

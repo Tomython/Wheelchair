@@ -92,7 +92,7 @@ Material:
     - _BumpScale: 1
     - _ChromaticAberration: 0.124
     - _CoastOpacity: 0.4
-    - _CoastalBlending: 0.21
+    - _CoastalBlending: 0.8
     - _CoastalTransparency: 0
     - _Cutoff: 0.5
     - _DepthDistance: 1.7
@@ -105,8 +105,8 @@ Material:
     - _Float0: -1.5
     - _FoamContrast: 1
     - _FoamDensity: 0.5
-    - _FoamDistance: 0.2
-    - _FoamOpacity: 0.2
+    - _FoamDistance: 0.41
+    - _FoamOpacity: 1
     - _FoamScale: 50
     - _FoamTile: 4
     - _FoamTiling: 50
@@ -115,7 +115,7 @@ Material:
     - _GlossyReflections: 1
     - _Metallic: 0
     - _Mode: 0
-    - _NormalIntensity: 0.14
+    - _NormalIntensity: 0.24
     - _OcclusionStrength: 1
     - _Opacity: 0
     - _Parallax: 0.02
@@ -125,7 +125,7 @@ Material:
     - _RefractionFactor: 0.5
     - _RefractionScale: 0.7
     - _Scale: 50
-    - _Smoothness: 0.83
+    - _Smoothness: 0.29
     - _SmoothnessTextureChannel: 0
     - _SpecularHighlights: 1
     - _SrcBlend: 1
@@ -136,9 +136,9 @@ Material:
     - _TessellationFactor: 10
     - _TessellationMaxDistance: 50
     - _TessellationMinDistance: 5
-    - _Tiling: 0.15
-    - _Transparency: 0
-    - _TransparencyFade: 0.46
+    - _Tiling: -0.03
+    - _Transparency: 10
+    - _TransparencyFade: 0.19
     - _Turbidity: 0
     - _TurbidityFade: 0.5
     - _UVSec: 0
@@ -150,7 +150,7 @@ Material:
     - _WavesHeight: 1.09
     - _WavesNormalIntensity: 0.73
     - _WavesScale: 2
-    - _WavesSpeed: 0.13
+    - _WavesSpeed: 0.15
     - _WavesTile: 0.15
     - _ZWrite: 1
     - __dirty: 1
@@ -160,6 +160,6 @@ Material:
     - _Color2: {r: 1, g: 0.2880787, b: 0.2216981, a: 0}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _SpecColor: {r: 1, g: 1, b: 1, a: 1}
-    - _WaterColor: {r: 0.26415092, g: 0, b: 0.022789521, a: 0}
+    - _WaterColor: {r: 0.11320752, g: 0.11320752, b: 0.11320752, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

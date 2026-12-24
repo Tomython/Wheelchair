@@ -2,11 +2,13 @@ using Unity.Netcode;
 using UnityEngine;
 
 [RequireComponent(typeof(Rigidbody))]
+[RequireComponent(typeof(WheelchairStamina))]
 public class WheelchairController : NetworkBehaviour
 {
     [Header("Колеса")]
     public WheelCollider wheelLeft;
     public WheelCollider wheelRight;
+    public WheelCollider[] wheels; // Для скрипта поверхностей
     public Transform visualLeft;
     public Transform visualRight;
 
@@ -16,16 +18,26 @@ public class WheelchairController : NetworkBehaviour
     public float turnSensitivity = 0.8f; 
     public Vector3 centerOfMassOffset = new Vector3(0, -0.5f, 0);
 
-    [Header("Стамина (Энергия)")]
-    public float maxStamina = 100f;
-    public float staminaConsumption = 20f; // Расход в секунду при полной нагрузке
-    public float staminaRegen = 15f;      // Восстановление в секунду
-    
-    // Сетевая переменная стамины (сервер управляет, все видят)
-    public NetworkVariable<float> currentStamina = new NetworkVariable<float>(100f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
-
     private Rigidbody rb;
     private PickupSystem pickup;
+    private WheelchairStamina staminaSystem;
+
+    [HideInInspector] public float currentMotorTorque;
+    [HideInInspector] public float currentBrakeTorque;
+
+    [Header("Импульсное управление")]
+    public float impulseStep = 0.3f;          // Сила одного «щелчка» (доля от maxTorque)
+    public float dampingFactor = 2.0f;        // Скорость затухания импульса (чем больше, тем быстрее останавливается)
+    public float impulseThreshold = 0.05f;    // Минимальный импульс, при котором колёса ещё крутятся
+
+    private float currentImpulse = 0f;        // Текущий накопленный импульс (-1..1)
+
+    void Awake()
+    {
+        staminaSystem = GetComponent<WheelchairStamina>();
+        currentMotorTorque = motorTorque;
+        currentBrakeTorque = brakeTorque;
+    }
 
     public override void OnNetworkSpawn()
     {
@@ -33,7 +45,7 @@ public class WheelchairController : NetworkBehaviour
         rb.centerOfMass += centerOfMassOffset;
         pickup = GetComponent<PickupSystem>();
 
-        if (!IsOwner)
+        if (!IsServer)
         {
             rb.isKinematic = true; 
         }
@@ -43,75 +55,91 @@ public class WheelchairController : NetworkBehaviour
     {
         if (!IsOwner) return;
 
-        float move = Input.GetAxis("Vertical"); 
-        float turn = Input.GetAxis("Horizontal");
-
-        // ПРОВЕРКА 1: Если в руках предмет — колеса не крутим
         if (pickup != null && pickup.IsCarrying())
         {
             StopMovement();
             return;
         }
 
-        // ПРОВЕРКА 2: Если стамина кончилась — ехать нельзя
+        // Получаем текущий импульс как желаемое движение
+        float move = currentImpulse;
+
+        // Поворот – по клавишам (без изменений)
+        float turn = 0f;
+        if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) turn = 1f;
+        else if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) turn = -1f;
+        if (Input.GetKey(KeyCode.Space)) StopMovement();
+
         bool isMoving = Mathf.Abs(move) > 0.1f || Mathf.Abs(turn) > 0.1f;
-        
-        if (currentStamina.Value <= 5f && isMoving)
+
+        // Проверка стамины
+        if (!staminaSystem.HasStamina && isMoving)
         {
             StopMovement();
-            // Запрашиваем сервер обновить стамину (расход/реген)
-            UpdateStaminaServerRpc(move, turn, Time.fixedDeltaTime);
+            SyncStaminaServerRpc(move, turn, Time.fixedDeltaTime);
             return;
         }
 
-        // Логика движения
-        float leftForce = (move + turn * turnSensitivity) * motorTorque;
-        float rightForce = (move - turn * turnSensitivity) * motorTorque;
+        // Расчёт сил
+        float leftForce = (move + turn * turnSensitivity) * currentMotorTorque;
+        float rightForce = (move - turn * turnSensitivity) * currentMotorTorque;
 
         ApplyTorque(wheelLeft, leftForce);
         ApplyTorque(wheelRight, rightForce);
 
-        // Отправляем запрос серверу на изменение стамины
-        UpdateStaminaServerRpc(move, turn, Time.fixedDeltaTime);
+        // ---- ЗАТУХАНИЕ ИМПУЛЬСА ----
+        if (Mathf.Abs(currentImpulse) > impulseThreshold)
+        {
+            // Уменьшаем импульс с течением времени
+            currentImpulse *= (1f - dampingFactor * Time.fixedDeltaTime);
+            if (Mathf.Abs(currentImpulse) < impulseThreshold)
+                currentImpulse = 0f;
+        }
+        else
+        {
+            currentImpulse = 0f;
+        }
+
+        // Отправляем на сервер запрос на изменение стамины
+        SyncStaminaServerRpc(move, turn, Time.fixedDeltaTime);
 
         UpdateVisuals(wheelLeft, visualLeft);
         UpdateVisuals(wheelRight, visualRight);
     }
 
     [ServerRpc]
-    void UpdateStaminaServerRpc(float move, float turn, float deltaTime)
+    void SyncStaminaServerRpc(float move, float turn, float deltaTime)
     {
-        float targetStamina = currentStamina.Value;
-        bool isUsingEffort = Mathf.Abs(move) > 0.1f || Mathf.Abs(turn) > 0.1f;
-
-        if (isUsingEffort)
-        {
-            targetStamina -= staminaConsumption * deltaTime;
-        }
-        else
-        {
-            targetStamina += staminaRegen * deltaTime;
-        }
-
-        currentStamina.Value = Mathf.Clamp(targetStamina, 0f, maxStamina);
-    }
-
-    void StopMovement()
-    {
-        wheelLeft.motorTorque = 0;
-        wheelRight.motorTorque = 0;
-        wheelLeft.brakeTorque = brakeTorque;
-        wheelRight.brakeTorque = brakeTorque;
+        float effort = Mathf.Max(Mathf.Abs(move), Mathf.Abs(turn));
+        staminaSystem.ProcessStaminaLogic(effort, deltaTime);
     }
 
     void Update()
     {
-        // Визуализация для всех
-        if (!IsOwner)
+        if (!IsOwner) 
         {
+            // Визуализация для не-владельца (как было)
             UpdateVisuals(wheelLeft, visualLeft);
             UpdateVisuals(wheelRight, visualRight);
+            return;
         }
+
+        // Прокрутка мыши → добавляем импульс
+        float scroll = Input.GetAxis("Mouse ScrollWheel");
+        if (Mathf.Abs(scroll) > 0.01f)
+        {
+            // scroll > 0 → вперёд, scroll < 0 → назад
+            currentImpulse = Mathf.Clamp(currentImpulse + scroll * impulseStep, -1f, 1f);
+        }
+    }
+
+    public void StopMovement()
+    {
+        currentImpulse = 0f;   // сброс
+        wheelLeft.motorTorque = 0;
+        wheelRight.motorTorque = 0;
+        wheelLeft.brakeTorque = currentBrakeTorque;
+        wheelRight.brakeTorque = currentBrakeTorque;
     }
 
     void ApplyTorque(WheelCollider wheel, float force)
@@ -119,7 +147,7 @@ public class WheelchairController : NetworkBehaviour
         if (Mathf.Abs(force) < 0.01f)
         {
             wheel.motorTorque = 0;
-            wheel.brakeTorque = brakeTorque;
+            wheel.brakeTorque = currentBrakeTorque;
         }
         else
         {
@@ -131,10 +159,8 @@ public class WheelchairController : NetworkBehaviour
     void UpdateVisuals(WheelCollider collider, Transform visual)
     {
         if (visual == null) return;
-        Vector3 pos;
-        Quaternion rot;
+        Vector3 pos; Quaternion rot;
         collider.GetWorldPose(out pos, out rot);
-        visual.position = pos;
-        visual.rotation = rot;
+        visual.position = pos; visual.rotation = rot;
     }
 }
